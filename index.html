@@ -2025,6 +2025,7 @@ function recalc(){
   const incF=$("inc-f").checked, incC=$("inc-c").checked, fixedWanted = incF || incC;
   const canDaily = !(mref && !per.mdays), fixedNoDays = fixedWanted && !canDaily;
   const withFixed=canDaily, kva=kvaOf(), discVal=Math.max(0,parseFloat($("discount").value)||0), incD=$("inc-d").checked, discPct = incD ? discVal : 0;
+  const r2 = x => Math.round(x * 100) / 100;
   let eEx=0,eVat=0,dEx=0,dVat=0,fEx=0,fVat=0,cEx=0,cVat=0;
   const eRows=[],fNotes=[],cNotes=[],estHits=new Set();
 
@@ -2070,11 +2071,19 @@ function recalc(){
     if(withFixed){
       /* התשלום הקבוע שונה בין מונה חד־פאזי לתלת־פאזי (לוח 5.4-1 בספר התעריפים) */
       const three = $("phases").value === "3";
-      const a=(three?p.fixedA3:p.fixedA).value, b=(three?p.fixedB3:p.fixedB).value, cr=p.capacity.value;
-      const fx=(a+b)*12/365*s.days, cx=cr*kva/365*s.days;
+      const fA=three?p.fixedA3:p.fixedA, fB=three?p.fixedB3:p.fixedB;
+      const a=fA.value, b=fB.value, cr=p.capacity.value;
+      /* חלוקה ואספקה הן שתי שורות נפרדות בחשבון, וכל אחת מעוגלת לאגורות
+         בפני עצמה. חיבור שני התעריפים לפני ההמרה ליומי ועיגול פעם אחת נותן
+         אגורה מעל החשבון: בתקופה 24/09–19/11/2026 (57 ימים, תלת־פאזי)
+         11.56→21.66 ו‑15.53→29.10, סה״כ 50.76, בעוד 27.09 כסכום אחד נותן 50.77. */
+      const fxA=r2(a*12/365*s.days), fxB=r2(b*12/365*s.days);
+      const fx=fxA+fxB, cx=cr*kva/365*s.days;
       fEx+=fx; fVat+=fx*vr; cEx+=cx; cVat+=cx*vr;
-      fNotes.push(`${s.days} ימים · ${three?"תלת־פאזי":"חד־פאזי"} · חלוקה ${nis(a)} + אספקה ${nis(b)}${p.fixedA.estimated?' ⚠משוער':''}<br>
-        <code>(${a}+${b}) × 12 ÷ 365 × ${s.days}</code> = ${nis(fx)} + מע״מ ${nis(fx*vr)}`);
+      fNotes.push(`${s.days} ימים · ${three?"תלת־פאזי":"חד־פאזי"}${fA.estimated||fB.estimated?' ⚠משוער':''}<br>
+        חלוקה: <code>${a} × 12 ÷ 365 × ${s.days}</code> = ${nis(fxA)}<br>
+        אספקה: <code>${b} × 12 ÷ 365 × ${s.days}</code> = ${nis(fxB)}<br>
+        סה״כ ${nis(fx)} + מע״מ ${nis(fx*vr)}`);
       cNotes.push(`${s.days} ימים · ${nis(cr)} לכל KVA${p.capacity.estimated?' ⚠משוער':''}<br>
         <code>${cr} × ${kva.toFixed(2)} ÷ 365 × ${s.days}</code> = ${nis(cx)} + מע״מ ${nis(cx*vr)}`);
     }
@@ -2097,8 +2106,8 @@ function recalc(){
   const uF = withFixed && incF, uC = withFixed && incC;
   /* חברת החשמל מעגלת כל רכיב לאגורות ורק אז מסכמת (434.65 + 15.27 + 50.63 = 500.55).
      סכימה של ערכים מדויקים ועיגול בסוף נותנת 500.56 – אגורה מעל החשבון האמיתי.
-     לכן מעגלים כאן כל רכיב בנפרד, כדי שהתוצאה תהיה זהה לחשבון. */
-  const r2 = x => Math.round(x * 100) / 100;
+     לכן מעגלים כאן כל רכיב בנפרד, כדי שהתוצאה תהיה זהה לחשבון.
+     התשלום הקבוע כבר הגיע מעוגל: חלוקה ואספקה עוגלו בנפרד בתוך הלולאה. */
   const eNet = r2(eEx - dEx), fNet = r2(uF ? fEx : 0), cNet = r2(uC ? cEx : 0);
   const totEx = r2(eNet + fNet + cNet);
   const totVat = r2((eVat - dVat) + (uF ? fVat : 0) + (uC ? cVat : 0));
@@ -2211,7 +2220,7 @@ function backupImport(ev){
 }
 
 /* גרסה ותאריך עדכון – מוצגים במסך אודות */
-const APP_VERSION = "2.9", APP_DATE = "2026-10-24";
+const APP_VERSION = "3.0", APP_DATE = "2026-12-08";
 function refreshAll(){ renderRegistry(renderAudit().flagged); recalc(); }
 (function init(){
   $("meter-prev-block").innerHTML=meterBlockHTML("prev","קריאה קודמת");
